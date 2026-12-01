@@ -1861,6 +1861,15 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
   }
 
   if (!order) {
+    // Debug: list all orders with their tokens for this shop
+    const allOrders = await prisma.order.findMany({
+      where: { shopId },
+      select: { id: true, token: true, status: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    console.log('Kisko lookup FAILED for code:', cleanCode, 'shopId:', shopId);
+    console.log('Recent orders with tokens:', allOrders.map(o => ({ id: o.id, token: o.token, status: o.status })));
     throw new AppError('Order not found for this code. Create a new order through the customer portal to get a 6-digit code.', 404, 'ORDER_NOT_FOUND');
   }
 
