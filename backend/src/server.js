@@ -1843,21 +1843,24 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
   // Strip # prefix if customer typed it (e.g. #123456 -> 123456)
   const cleanCode = token.replace(/^#/, '');
 
-  // Try exact 6-digit code match first
+  // Try exact match by shopId first
   let order = null;
-  if (/^\d{6}$/.test(cleanCode)) {
+  if (/^\d+$/.test(cleanCode)) {
     order = await prisma.order.findFirst({
       where: { shopId, token: cleanCode },
       include: { files: true, printJobs: true, customer: true },
     });
   }
 
-  // Fallback: try matching old short token (e.g. "1", "2", etc.)
-  if (!order && /^\d{1,5}$/.test(cleanCode)) {
+  // If not found in user's shop, search ALL shops for this token
+  if (!order) {
     order = await prisma.order.findFirst({
-      where: { shopId, token: cleanCode },
+      where: { token: cleanCode },
       include: { files: true, printJobs: true, customer: true },
     });
+    if (order && order.shopId !== shopId) {
+      console.log('Kisko lookup: order found in different shop', order.shopId, 'vs user shop', shopId, 'token:', cleanCode);
+    }
   }
 
   if (!order) {
@@ -1866,18 +1869,15 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
       where: { shopId },
       select: { id: true, token: true, status: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
-      take: 20,
+      take: 30,
     });
     console.log('Kisko lookup FAILED for code:', cleanCode, 'shopId:', shopId);
-    console.log('Recent orders with tokens:', allOrders.map(o => ({ id: o.id, token: o.token, status: o.status })));
-    throw new AppError('Order not found for this code. Create a new order through the customer portal to get a 6-digit code.', 404, 'ORDER_NOT_FOUND');
+    console.log('All orders in shop:', allOrders.map(o => ({ id: o.id, token: o.token, status: o.status })));
+    throw new AppError('Order not found for this code. Codes found in shop: ' + allOrders.map(o => o.token).filter(t => t).join(', ') || '(none)', 404, 'ORDER_NOT_FOUND');
   }
 
   res.json({ success: true, data: order });
-}));
-
-// Print an existing order immediately (kisko mode - skips approval queue)
-app.post('/api/admin/orders/kisko/print/:id', authenticate, asyncHandler(async (req, res) => {
+}));app.post('/api/admin/orders/kisko/print/:id', authenticate, asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { bwPrinterName, colorPrinterName } = req.body;
 
