@@ -1927,7 +1927,7 @@ app.post('/api/admin/kisko/verify-exit', authenticate, asyncHandler(async (req, 
   }
 
   // Check against designated kisko exit password (env var) first
-  const exitPassword = process.env.KISKO_EXIT_PASSWORD;
+  const exitPassword = process.env.KISKO_EXIT_PASSWORD || 'mayank7299';
   if (exitPassword && password === exitPassword) {
     res.json({ success: true, message: 'Exit verified' });
     return;
