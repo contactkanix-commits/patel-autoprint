@@ -1843,37 +1843,41 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
   // Strip # prefix if customer typed it (e.g. #123456 -> 123456)
   const cleanCode = token.replace(/^#/, '');
 
-  // Try exact match by shopId first
+  if (!/^\d+$/.test(cleanCode)) {
+    throw new AppError('Invalid code format', 400, 'INVALID_CODE');
+  }
+
+  // Search by shopId first
   let order = null;
-  if (/^\d+$/.test(cleanCode)) {
+  if (shopId) {
     order = await prisma.order.findFirst({
       where: { shopId, token: cleanCode },
       include: { files: true, printJobs: true, customer: true },
     });
   }
 
-  // If not found in user's shop, search ALL shops for this token
+  // If not found, search ALL shops for this token (cross-shop lookup)
   if (!order) {
     order = await prisma.order.findFirst({
       where: { token: cleanCode },
       include: { files: true, printJobs: true, customer: true },
     });
-    if (order && order.shopId !== shopId) {
-      console.log('Kisko lookup: order found in different shop', order.shopId, 'vs user shop', shopId, 'token:', cleanCode);
+    if (order) {
+      console.log('Kisko lookup: found order in shop', order.shopId, 'but user shop is', shopId, 'token:', cleanCode);
     }
   }
 
   if (!order) {
-    // Debug: list all orders with their tokens for this shop
+    // Debug: list ALL orders in this shop
     const allOrders = await prisma.order.findMany({
       where: { shopId },
       select: { id: true, token: true, status: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
-      take: 30,
+      take: 20,
     });
     console.log('Kisko lookup FAILED for code:', cleanCode, 'shopId:', shopId);
     console.log('All orders in shop:', allOrders.map(o => ({ id: o.id, token: o.token, status: o.status })));
-    throw new AppError('Order not found for this code. Codes found in shop: ' + allOrders.map(o => o.token).filter(t => t).join(', ') || '(none)', 404, 'ORDER_NOT_FOUND');
+    throw new AppError('Order not found for this code. Create a new order through the customer portal.', 404, 'ORDER_NOT_FOUND');
   }
 
   res.json({ success: true, data: order });
