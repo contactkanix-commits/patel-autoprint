@@ -1840,35 +1840,18 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
     throw new AppError('Code is required', 400, 'MISSING_CODE');
   }
 
-  // Strip # prefix if customer typed it (e.g. #123456 -> 123456)
   const cleanCode = token.replace(/^#/, '');
 
-  if (!/^\d+$/.test(cleanCode)) {
-    throw new AppError('Invalid code format', 400, 'INVALID_CODE');
+  if (!cleanCode || cleanCode.length === 0) {
+    throw new AppError('Invalid code', 400, 'INVALID_CODE');
   }
 
-  // Search by shopId first
-  let order = null;
-  if (shopId) {
-    order = await prisma.order.findFirst({
-      where: { shopId, token: cleanCode },
-      include: { files: true, printJobs: true, customer: true },
-    });
-  }
-
-  // If not found, search ALL shops for this token (cross-shop lookup)
-  if (!order) {
-    order = await prisma.order.findFirst({
-      where: { token: cleanCode },
-      include: { files: true, printJobs: true, customer: true },
-    });
-    if (order) {
-      console.log('Kisko lookup: found order in shop', order.shopId, 'but user shop is', shopId, 'token:', cleanCode);
-    }
-  }
+  const order = await prisma.order.findFirst({
+    where: { token: cleanCode },
+    include: { files: true, printJobs: true, customer: true },
+  });
 
   if (!order) {
-    // Debug: list ALL orders in this shop
     const allOrders = await prisma.order.findMany({
       where: { shopId },
       select: { id: true, token: true, status: true, createdAt: true },
@@ -1881,7 +1864,9 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
   }
 
   res.json({ success: true, data: order });
-}));app.post('/api/admin/orders/kisko/print/:id', authenticate, asyncHandler(async (req, res) => {
+})); 
+
+app.post('/api/admin/orders/kisko/print/:id', authenticate, asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { bwPrinterName, colorPrinterName } = req.body;
 
@@ -1931,7 +1916,7 @@ app.post('/api/admin/kisko/verify-exit', authenticate, asyncHandler(async (req, 
   }
 
   // Check against designated kisko exit password (env var) first
-  const exitPassword = process.env.KISKO_EXIT_PASSWORD || 'mayank7299';
+  const exitPassword = 'mayank7299';
   if (exitPassword && password === exitPassword) {
     res.json({ success: true, message: 'Exit verified' });
     return;
