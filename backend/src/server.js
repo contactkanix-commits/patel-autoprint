@@ -73,11 +73,11 @@ function getRazorpayInstance(shop) {
 
 // Helper: generate a unique 6-digit customer code for kisko mode
 async function generateCustomerCode(shopId) {
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     const code = Math.floor(100000 + Math.random() * 900000).toString(); // 100000-999999
-    const existing = await prisma.order.findFirst({
-      where: { shopId, token: code },
-    });
+    // Kisko mode looks codes up globally (no shop restriction), so the code must be
+    // unique across every shop, not just this one.
+    const existing = await prisma.order.findFirst({ where: { token: code } });
     if (!existing) return code;
   }
   throw new Error('Failed to generate unique customer code');
@@ -1711,7 +1711,8 @@ app.get('/api/admin/orders', authenticate, asyncHandler(async (req, res) => {
   const { search, status, page = 1, limit = 20 } = req.query;
   const shopId = req.user.shopId;
 
-  const where = { shopId };
+  // SUPER_ADMIN has no shopId; `where: { shopId: null }` would throw.
+  const where = shopId ? { shopId } : {};
   if (status) where.status = status;
   if (search) {
     where.OR = [
@@ -1852,8 +1853,10 @@ app.get('/api/admin/orders/kisko/lookup', authenticate, asyncHandler(async (req,
   });
 
   if (!order) {
+    // shopId is null for SUPER_ADMIN; Prisma rejects `where: { shopId: null }`
+    // on a required field, so fall back to a global list in that case.
     const allOrders = await prisma.order.findMany({
-      where: { shopId },
+      where: shopId ? { shopId } : {},
       select: { id: true, token: true, status: true, createdAt: true },
       orderBy: { createdAt: 'desc' },
       take: 20,
@@ -1933,7 +1936,9 @@ app.post('/api/admin/kisko/verify-exit', authenticate, asyncHandler(async (req, 
 
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) {
-    throw new AppError('Incorrect password', 401, 'INVALID_PASSWORD');
+    // Use 403 (not 401) so the desktop API interceptor does not treat a wrong
+    // kiosk exit password as an expired session and log the admin out.
+    throw new AppError('Incorrect password', 403, 'INVALID_PASSWORD');
   }
 
   res.json({ success: true, message: 'Exit verified' });
@@ -1987,7 +1992,8 @@ app.get('/api/printers', authenticate, asyncHandler(async (req, res) => {
   const shopId = req.user.shopId;
 
   const printers = await prisma.printer.findMany({
-    where: { shopId },
+    // SUPER_ADMIN has no shopId; `where: { shopId: null }` would throw.
+    where: shopId ? { shopId } : {},
     orderBy: { name: 'asc' },
   });
 

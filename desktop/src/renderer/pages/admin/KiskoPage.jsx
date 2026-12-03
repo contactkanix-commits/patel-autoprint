@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -119,6 +120,7 @@ const KiskoBackground = () => (
 );
 
 export default function KiskoPage() {
+  const navigate = useNavigate();
   const [screen, setScreen] = useState('entry'); // 'entry' | 'order' | 'exit'
   const [code, setCode] = useState('');
   const [order, setOrder] = useState(null);
@@ -159,16 +161,21 @@ export default function KiskoPage() {
     setLookupLoading(true);
     setLookupError(null);
     try {
-      const result = await api.get(`/admin/orders/kisko/lookup?token=${code}`);
-      if (result.success && result.data.order) {
-        setOrder(result.data.order);
+      const result = await api.get(`/admin/orders/kisko/lookup?token=${encodeURIComponent(code)}`);
+      // Backend responds with { success: true, data: <order> }
+      const foundOrder = result?.data || null;
+      if (result?.success && foundOrder) {
+        setOrder(foundOrder);
         setScreen('order');
+        setLookupError(null);
       } else {
-        toast.error('Order not found for this code');
+        const msg = 'Order not found for this code';
+        setLookupError(msg);
+        toast.error(msg);
       }
     } catch (err) {
-      setLookupError(err.message || 'Order not found');
-      toast.error(err.message || 'Order not found for this code');
+      // The API interceptor already shows the server message; surface it inline too.
+      setLookupError(err?.message || 'Order not found for this code');
     } finally {
       setLookupLoading(false);
     }
@@ -203,16 +210,17 @@ export default function KiskoPage() {
       return;
     }
     setPrintLoading(true);
-    api.post('/api/admin/kisko/verify-exit', { password: exitPassword })
+    api.post('/admin/kisko/verify-exit', { password: exitPassword })
       .then(() => {
         toast.success('Exited kisko mode');
-        setScreen('entry');
         setExitPassword('');
         setOrder(null);
         setCode('');
+        // Leave the kiosk screen and return to the normal admin dashboard.
+        navigate('/admin');
       })
-      .catch((err) => {
-        toast.error(err.message || 'Incorrect password');
+      .catch(() => {
+        // The API interceptor already displays the server's error message.
       })
       .finally(() => {
         setPrintLoading(false);
