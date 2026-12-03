@@ -1,8 +1,8 @@
-version: 1.0.69
+version: 1.0.70
 files:
-  - url: Patel AutoPrint Admin Setup 1.0.69.exe
-    sha512: F0RFdiFd9IucLHKqwXR0bPF3+WiPOBzgv5tKrNHtdyckMr4HIXCfT7SWu78haD5myr/F+nGQ96zQTY0S25jWYQ==
-    size: 103949501
-path: Patel AutoPrint Admin Setup 1.0.69.exe
-sha512: F0RFdiFd9IucLHKqwXR0bPF3+WiPOBzgv5tKrNHtdyckMr4HIXCfT7SWu78haD5myr/F+nGQ96zQTY0S25jWYQ==
-releaseDate: '2026-12-03T03:09:15.279Z'
+  - url: Patel AutoPrint Admin Setup 1.0.70.exe
+    sha512: UEFHUh29wkxnQcE2ji6j2diqBGBjcnTMVuAoDOkP6VfFdtwnphji+ctLsflyUxpbTaRzgsmMbYqHRfKb4auBGA==
+    size: 103949423
+path: Patel AutoPrint Admin Setup 1.0.70.exe
+sha512: UEFHUh29wkxnQcE2ji6j2diqBGBjcnTMVuAoDOkP6VfFdtwnphji+ctLsflyUxpbTaRzgsmMbYqHRfKb4auBGA==
+releaseDate: '2026-12-03T04:07:18.437Z'
